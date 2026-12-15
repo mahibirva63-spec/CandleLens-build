@@ -48,4 +48,3 @@ jobs:
           name: CandleLens-debug-apk
           path: source/CandleLensScreenReader/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          
