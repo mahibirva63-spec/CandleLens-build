@@ -1,50 +1,32 @@
 
-name: Build CandleLens APK
-
-on:
-  workflow_dispatch:
-  push:
-    paths:
-      - 'CandleLens_Adaptive_OTC_Android_Source_v0.2.zip'
-      - '.github/workflows/build-apk.yml'
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
       - name: Install Android SDK packages
+        shell: bash
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          yes | "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses
-          "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          set -euo pipefail
 
-      - name: Extract Android project
-        run: |
-          unzip -q CandleLens_Adaptive_OTC_Android_Source_v0.2.zip -d source
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
 
-      - name: Build debug APK
-        run: |
-          cd source/CandleLensScreenReader
-          gradle assembleDebug
+          if [ ! -d "$SDK_ROOT" ]; then
+            echo "Android SDK not found: $SDK_ROOT"
+            exit 1
+          fi
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: CandleLens-debug-apk
-          path: source/CandleLensScreenReader/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" \
+            -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Could not locate sdkmanager"
+            find "$SDK_ROOT" -name sdkmanager -print
+            exit 1
+          fi
+
+          echo "Using $SDKMANAGER"
+
+          yes | "$SDKMANAGER" \
+            --sdk_root="$SDK_ROOT" --licenses || true
+
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "platform-tools"
+            
